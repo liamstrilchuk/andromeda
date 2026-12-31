@@ -117,7 +117,8 @@ body {
 
 .libraryGridBooksHolder {
 	display: flex;
-	flex-wrap: wrap;
+	flex-direction: column;
+	gap: 8px;
 }
 
 .libraryProgressBarInside {
@@ -137,7 +138,6 @@ body {
 	padding: 10px;
 	border: none;
 	border-radius: 5px;
-	margin-bottom: 10px;
 	outline: none !important;
 	font-size: 1em;
 	padding-left: 45px;
@@ -166,11 +166,14 @@ body {
 .libraryControlsHolder {
 	display: flex;
 	justify-content: space-between;
+	align-items: center;
 	min-width: 800px;
+	margin-bottom: 12px;
 }
 
 .libraryControlsSection {
 	display: flex;
+	align-items: center;
 }
 
 .libraryControlsSection button {
@@ -204,6 +207,494 @@ body {
 	transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.12s ease;
 }
 
+.librarySortControl {
+	display: flex;
+	align-items: center;
+}
+
+.librarySortDropdown {
+	position: relative;
+}
+
+.librarySortDropdown .librarySortTrigger {
+	margin-left: 0;
+	padding: 0 14px;
+	gap: 10px;
+	justify-content: space-between;
+	min-width: 140px;
+}
+
+.librarySortChevron {
+	width: 12px;
+	height: 12px;
+	flex-shrink: 0;
+	transition: transform 0.18s ease;
+	opacity: 0.8;
+}
+
+.librarySortDropdown.open .librarySortChevron {
+	transform: rotate(180deg);
+}
+
+.librarySortMenu {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	min-width: 100%;
+	background: var(--background2);
+	border: 1px solid var(--border1);
+	border-radius: 5px;
+	padding: 5px;
+	z-index: 5;
+	display: none;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.librarySortDropdown.open .librarySortMenu {
+	display: flex;
+}
+
+.librarySortDropdown .librarySortOption {
+	margin-left: 0;
+	width: 100%;
+	height: 34px;
+	padding: 0 10px;
+	background: transparent;
+	border-radius: 4px;
+	justify-content: flex-start;
+	color: var(--text2);
+	font-size: 0.88em;
+	white-space: nowrap;
+}
+
+.librarySortDropdown .librarySortOption:hover {
+	background: var(--background3);
+	color: var(--text1);
+}
+
+.librarySortDropdown .librarySortOption.active {
+	background: var(--background4);
+	color: var(--text1);
+	font-weight: 600;
+}
+
+#librarySortDirButton {
+	margin-left: 6px;
+}
+
+.libraryStatusFilters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 4px 0 16px 0;
+}
+
+.libraryFilterPill {
+	border: 1px solid transparent;
+	background: var(--background3);
+	color: var(--text2);
+	border-radius: 999px;
+	padding: 6px 14px;
+	font-size: 0.85em;
+	cursor: pointer;
+	user-select: none;
+	transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.libraryFilterPill:hover {
+	background: var(--background4);
+	color: var(--text1);
+}
+
+.libraryFilterPill.active {
+	background: var(--background5);
+	color: var(--text1);
+	border-color: var(--border1);
+	font-weight: 600;
+}
+
+.libraryFeaturedSection {
+	margin-bottom: 14px;
+}
+
+.libraryFeaturedCard {
+	display: flex;
+	gap: 22px;
+	padding: 18px;
+	border-radius: 5px;
+	background: var(--background3);
+	cursor: pointer;
+	user-select: none;
+	transition: background 0.2s ease;
+}
+
+.libraryFeaturedCard:hover {
+	background: var(--background4);
+}
+
+.libraryFeaturedCoverWrap {
+	position: relative;
+	width: 120px;
+	aspect-ratio: 2 / 3;
+	flex-shrink: 0;
+	border-radius: 4px 6px 6px 4px;
+	overflow: hidden;
+	background: var(--background2);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.libraryFeaturedCoverWrap img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.libraryFeaturedBody {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-width: 0;
+	flex: 1;
+}
+
+.libraryFeaturedEyebrow {
+	font-size: 0.75em;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--text3);
+	margin-bottom: 6px;
+}
+
+.libraryFeaturedTitle {
+	font-size: 1.45em;
+	font-weight: 700;
+	color: var(--text1);
+	line-height: 1.25;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.libraryFeaturedAuthor {
+	font-size: 0.95em;
+	color: var(--text2);
+	margin-top: 4px;
+}
+
+.libraryFeaturedMeta {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 0.85em;
+	color: var(--text3);
+	margin-top: 10px;
+}
+
+.libraryFeaturedProgressRow {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 14px;
+	max-width: 420px;
+}
+
+.libraryFeaturedProgressTrack {
+	flex: 1;
+	height: 6px;
+	border-radius: 999px;
+	background: var(--background2);
+	overflow: hidden;
+}
+
+.libraryFeaturedProgressFill {
+	height: 100%;
+	background: rgb(74, 148, 86);
+	border-radius: 999px;
+	transition: width 0.3s ease;
+}
+
+.libraryFeaturedProgressText {
+	font-size: 0.85em;
+	color: var(--text2);
+	white-space: nowrap;
+}
+
+.libraryFeaturedActions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: 16px;
+}
+
+.libraryFeaturedPrimaryBtn,
+.libraryFeaturedSecondaryBtn,
+.libraryEmptyBtn {
+	border: none;
+	border-radius: 6px;
+	height: 36px;
+	padding: 0 16px;
+	font-size: 0.88em;
+	font-weight: 600;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.libraryFeaturedPrimaryBtn {
+	background: var(--background5);
+	color: var(--text1);
+}
+
+.libraryFeaturedPrimaryBtn:hover {
+	background: var(--background6);
+}
+
+.libraryFeaturedSecondaryBtn {
+	background: var(--background3);
+	color: var(--text2);
+}
+
+.libraryFeaturedSecondaryBtn:hover {
+	background: var(--background5);
+	color: var(--text1);
+}
+
+.libraryFeaturedSecondaryBtn img {
+	width: 15px;
+	height: 15px;
+}
+
+.libraryShelfHeader {
+	font-size: 0.95em;
+	font-weight: 700;
+	color: var(--text2);
+	margin: 4px 0 8px 0;
+	user-select: none;
+}
+
+.libraryShelfHeader span {
+	font-weight: 500;
+	color: var(--text3);
+}
+
+.libraryShelfGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+	gap: 24px 18px;
+	width: 100%;
+	padding-bottom: 12px;
+}
+
+.libraryGridItem.libraryGridCard {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: auto;
+	padding: 0;
+	margin: 0;
+	background: transparent;
+	border-radius: 8px;
+	cursor: pointer;
+	user-select: none;
+	position: relative;
+	transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.libraryGridItem.libraryGridCard:hover {
+	background: transparent;
+	transform: translateY(-5px);
+}
+
+.libraryBookCoverWrap {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 2 / 3;
+	border-radius: 4px 8px 8px 4px;
+	overflow: hidden;
+	background: var(--background3);
+	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22), 0 2px 4px rgba(0, 0, 0, 0.16);
+	transition: box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.libraryGridCard:hover .libraryBookCoverWrap {
+	box-shadow: 0 14px 28px rgba(0, 0, 0, 0.32), 0 4px 8px rgba(0, 0, 0, 0.22);
+}
+
+.libraryBookCoverWrap > img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.libraryBookSpine {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		90deg,
+		rgba(255, 255, 255, 0.18) 0px,
+		rgba(0, 0, 0, 0.22) 3px,
+		rgba(255, 255, 255, 0.06) 6px,
+		transparent 12px
+	);
+}
+
+.libraryBookBadge {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	padding: 3px 8px;
+	border-radius: 999px;
+	font-size: 0.72em;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	background: rgba(15, 17, 22, 0.78);
+	color: #f3f5f9;
+	backdrop-filter: blur(4px);
+	pointer-events: none;
+}
+
+.libraryBookBadge--finished {
+	background: rgba(46, 118, 62, 0.88);
+	color: #ffffff;
+}
+
+.libraryBookBadge--unread {
+	opacity: 0;
+	transition: opacity 0.18s ease;
+}
+
+.libraryGridCard:hover .libraryBookBadge--unread {
+	opacity: 1;
+}
+
+.libraryGridCard .libraryCardInfoBtn {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	width: 28px;
+	height: 28px;
+	border: none;
+	border-radius: 999px;
+	background: rgba(15, 17, 22, 0.72);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	opacity: 0;
+	transform: scale(0.92);
+	transition: opacity 0.18s ease, transform 0.18s ease, background 0.18s ease;
+	padding: 0;
+}
+
+.libraryGridCard .libraryCardInfoBtn img {
+	width: 14px;
+	height: 14px;
+	filter: invert(0.92);
+}
+
+.libraryGridCard:hover .libraryCardInfoBtn,
+.libraryGridCard .libraryCardInfoBtn:focus-visible {
+	opacity: 1;
+	transform: scale(1);
+}
+
+.libraryGridCard .libraryCardInfoBtn:hover {
+	background: rgba(15, 17, 22, 0.92);
+}
+
+.libraryCardProgressTrack {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 4px;
+	background: rgba(0, 0, 0, 0.35);
+}
+
+.libraryCardProgressFill {
+	height: 100%;
+	background: rgb(80, 165, 92);
+	transition: width 0.3s ease;
+}
+
+.libraryBookMeta {
+	padding: 10px 2px 2px 2px;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.libraryGridTitle {
+	font-weight: 600;
+	font-size: 0.95em;
+	line-height: 1.3;
+	color: var(--text1);
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	white-space: normal;
+	margin: 0;
+}
+
+.libraryGridAuthor {
+	font-size: 0.84em;
+	color: var(--text3);
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+	margin: 0;
+}
+
+.libraryGridSubmeta {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 0.76em;
+	color: var(--text3);
+	margin-top: 2px;
+}
+
+.libraryEmptyCard {
+	min-width: 0;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	padding: 48px 24px;
+	gap: 14px;
+	cursor: default;
+	border: 1px dashed var(--border1);
+	background: var(--background3);
+}
+
+.libraryEmptyCard:hover {
+	background: var(--background3) !important;
+	transform: none !important;
+}
+
+.libraryEmptyActions {
+	display: flex;
+	gap: 10px;
+}
+
+.libraryEmptyBtn {
+	background: var(--background5);
+	color: var(--text1);
+}
+
+.libraryEmptyBtn:hover {
+	background: var(--background6);
+}
+
 .libraryGridItem {
 	display: inline-block;
 	width: 215px;
@@ -228,7 +719,7 @@ body {
 	transform: scale(1.05);
 }
 
-.libraryGridTitle, .libraryGridAuthor, .libraryGridProgress {
+.libraryGridProgress {
 	text-overflow: ellipsis;
 	overflow: hidden;
 	white-space: nowrap;
@@ -236,11 +727,6 @@ body {
 	display: block;
 	margin: 5px 0;
 	font-size: 0.9em;
-}
-
-.libraryGridTitle {
-	font-weight: bold;
-	font-size: 1em;
 }
 
 .icontrue {
@@ -1321,6 +1807,9 @@ button:hover {
 	.libraryBooksHolder.animate-items .libraryEmpty,
 	.libaryElement.item-enter,
 	.libraryEmpty.item-enter,
+	.libraryGridItem.libraryGridCard,
+	.libraryBookCoverWrap,
+	.libraryFeaturedCard,
 	#infoBoxContainer,
 	#infoBox,
 	.contextMenu,

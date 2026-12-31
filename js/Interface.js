@@ -7,6 +7,7 @@ class Interface {
 		this.libraryFormat = "grid";
 		this.libraryFilter = "last-opened";
 		this.libraryDescending = true;
+		this.libraryStatusFilter = "all";
 
 		this.currentView = "library";
 		this.isTransitioning = false;
@@ -190,6 +191,13 @@ class Interface {
 			return;
 		}
 
+		const sortLabels = {
+			"last-opened": "Last Opened",
+			"title": "Title",
+			"author": "Author",
+			"size": "Size"
+		};
+
 		container.innerHTML = `
 			<h1 class="sectionHeading">Your Library</h1>
 			<div class="libraryControlsHolder">
@@ -200,7 +208,26 @@ class Interface {
 					</div>
 				</div>
 				<div class="libraryControlsSection">
-					<button class="buttonIcon" id="libraryLayoutButton">
+					<div class="librarySortControl">
+						<div class="librarySortDropdown" id="librarySortDropdown">
+							<button type="button" id="librarySortTrigger" class="librarySortTrigger" aria-haspopup="listbox" aria-expanded="false">
+								<span id="librarySortLabel">${sortLabels[this.libraryFilter] || "Last Opened"}</span>
+								<svg class="librarySortChevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+									<path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+								</svg>
+							</button>
+							<div class="librarySortMenu" id="librarySortMenu" role="listbox">
+								<button type="button" class="librarySortOption ${this.libraryFilter === "last-opened" ? "active" : ""}" data-value="last-opened" role="option">Last Opened</button>
+								<button type="button" class="librarySortOption ${this.libraryFilter === "title" ? "active" : ""}" data-value="title" role="option">Title</button>
+								<button type="button" class="librarySortOption ${this.libraryFilter === "author" ? "active" : ""}" data-value="author" role="option">Author</button>
+								<button type="button" class="librarySortOption ${this.libraryFilter === "size" ? "active" : ""}" data-value="size" role="option">Size</button>
+							</div>
+						</div>
+						<button class="buttonIcon" id="librarySortDirButton" title="Toggle sort direction" aria-label="Toggle sort direction">
+							<img src="assets/up-arrow.png" class="buttonIconImage librarySortDirIcon icon${this.libraryDescending}">
+						</button>
+					</div>
+					<button class="buttonIcon" id="libraryLayoutButton" title="Switch layout" aria-label="Switch layout">
 						<img
 							src="assets/${this.libraryFormat === "grid" ? "list" : "grid"}.png"
 							class="buttonIconImage">
@@ -211,6 +238,12 @@ class Interface {
 					</button>
 				</div>
 			</div>
+			<div class="libraryStatusFilters" id="libraryStatusFilters">
+				<button class="libraryFilterPill ${this.libraryStatusFilter === "all" ? "active" : ""}" data-status="all">All</button>
+				<button class="libraryFilterPill ${this.libraryStatusFilter === "reading" ? "active" : ""}" data-status="reading">Reading</button>
+				<button class="libraryFilterPill ${this.libraryStatusFilter === "unread" ? "active" : ""}" data-status="unread">Unread</button>
+				<button class="libraryFilterPill ${this.libraryStatusFilter === "finished" ? "active" : ""}" data-status="finished">Finished</button>
+			</div>
 			<div class="libraryBooksHolder"></div>
 		`;
 
@@ -219,6 +252,58 @@ class Interface {
 		searchInput.addEventListener("input", () => {
 			this.librarySearchTerm = searchInput.value;
 			this.renderBooks({ animateNewItems: true });
+		});
+
+		const sortDropdown = reader.util.loadElem("#librarySortDropdown");
+		const sortTrigger = reader.util.loadElem("#librarySortTrigger");
+		const sortMenu = reader.util.loadElem("#librarySortMenu");
+
+		sortTrigger.addEventListener("click", event => {
+			event.stopPropagation();
+			const isOpen = sortDropdown.classList.toggle("open");
+			sortTrigger.setAttribute("aria-expanded", String(isOpen));
+		});
+
+		sortMenu.addEventListener("click", event => {
+			const option = event.target.closest(".librarySortOption");
+			if (!option) {
+				return;
+			}
+			this.libraryFilter = option.dataset.value;
+			sortDropdown.classList.remove("open");
+			sortTrigger.setAttribute("aria-expanded", "false");
+			this.syncLibrarySortControls();
+			this.renderBooks({ animateItems: true });
+		});
+
+		document.addEventListener("click", event => {
+			if (!sortDropdown.isConnected) {
+				return;
+			}
+			if (!sortDropdown.contains(event.target)) {
+				sortDropdown.classList.remove("open");
+				sortTrigger.setAttribute("aria-expanded", "false");
+			}
+		});
+
+		const sortDirButton = reader.util.loadElem("#librarySortDirButton");
+		sortDirButton.addEventListener("click", () => {
+			this.libraryDescending = !this.libraryDescending;
+			this.syncLibrarySortControls();
+			this.renderBooks({ animateItems: true });
+		});
+
+		const statusFilters = reader.util.loadElem("#libraryStatusFilters");
+		statusFilters.addEventListener("click", event => {
+			const pill = event.target.closest(".libraryFilterPill");
+			if (!pill) {
+				return;
+			}
+			this.libraryStatusFilter = pill.dataset.status;
+			statusFilters.querySelectorAll(".libraryFilterPill").forEach(btn => {
+				btn.classList.toggle("active", btn === pill);
+			});
+			this.renderBooks({ animateItems: true });
 		});
 
 		const layoutButton = reader.util.loadElem("#libraryLayoutButton");
@@ -446,6 +531,129 @@ class Interface {
 		await this.finishTabEnter(tab.container, tab.token, tab.animateEnter);
 	}
 
+	syncLibrarySortControls() {
+		const sortLabels = {
+			"last-opened": "Last Opened",
+			"title": "Title",
+			"author": "Author",
+			"size": "Size"
+		};
+		const sortLabel = document.querySelector("#librarySortLabel");
+		if (sortLabel) {
+			sortLabel.textContent = sortLabels[this.libraryFilter] || "Last Opened";
+		}
+		document.querySelectorAll("#librarySortMenu .librarySortOption").forEach(option => {
+			option.classList.toggle("active", option.dataset.value === this.libraryFilter);
+		});
+		const sortDirIcon = document.querySelector(".librarySortDirIcon");
+		if (sortDirIcon) {
+			sortDirIcon.className = `buttonIconImage librarySortDirIcon icon${this.libraryDescending}`;
+		}
+	}
+
+	getBookStatus(percentage) {
+		if (percentage >= 99) {
+			return "finished";
+		}
+		if (percentage > 0) {
+			return "reading";
+		}
+		return "unread";
+	}
+
+	formatRelativeOpened(timestamp) {
+		if (!timestamp) {
+			return "Not opened yet";
+		}
+		return new Date(timestamp).toLocaleDateString(
+			"en-US",
+			{ year: "numeric", month: "short", day: "numeric" }
+		);
+	}
+
+	renderGridCardHTML(item, percentage) {
+		const author = item.attributes["Creator"] || "Unknown";
+		const roundedPct = Math.round(percentage);
+		const clampedWidth = Math.max(0, Math.min(100, Math.round(percentage * 100) / 100));
+		const status = this.getBookStatus(percentage);
+
+		let statusBadge = "";
+		if (status === "finished") {
+			statusBadge = `<span class="libraryBookBadge libraryBookBadge--finished">Finished</span>`;
+		} else if (status === "reading") {
+			statusBadge = `<span class="libraryBookBadge libraryBookBadge--reading">${roundedPct}%</span>`;
+		} else {
+			statusBadge = `<span class="libraryBookBadge libraryBookBadge--unread">Unread</span>`;
+		}
+
+		return `
+			<div class="libraryBookCoverWrap">
+				<img src="${item.cover}" draggable="false" alt="${item.title}">
+				<div class="libraryBookSpine"></div>
+				${statusBadge}
+				<button class="libraryCardInfoBtn" type="button" title="Book details" aria-label="Book details">
+					<img src="assets/info.png" class="buttonIconImage" draggable="false">
+				</button>
+				${percentage > 0 ? `
+					<div class="libraryCardProgressTrack">
+						<div class="libraryCardProgressFill" style="width: ${clampedWidth}%;"></div>
+					</div>
+				` : ""}
+			</div>
+			<div class="libraryBookMeta">
+				<div class="libraryGridTitle"><span>${item.title}</span></div>
+				<div class="libraryGridAuthor"><span>${author}</span></div>
+				<div class="libraryGridSubmeta">
+					<span>${this.getLength(item.size)}</span>
+					<span>${item.lastOpened ? this.formatRelativeOpened(item.lastOpened) : "New"}</span>
+				</div>
+			</div>
+		`;
+	}
+
+	renderFeaturedSectionHTML(item, percentage) {
+		const author = item.attributes["Creator"] || "Unknown";
+		const roundedPct = Math.round(percentage);
+		const clampedWidth = Math.max(0, Math.min(100, Math.round(percentage * 100) / 100));
+		const isInProgress = percentage > 0 && percentage < 99;
+		const eyebrow = isInProgress ? "Continue Reading" : "Recently Opened";
+		const ctaLabel = isInProgress ? "Continue Reading" : "Open Book";
+
+		return `
+			<div class="libraryFeaturedSection">
+				<div class="libraryFeaturedCard libaryElement" title="${item.title}">
+					<div class="libraryFeaturedCoverWrap">
+						<img src="${item.cover}" draggable="false" alt="${item.title}">
+						<div class="libraryBookSpine"></div>
+					</div>
+					<div class="libraryFeaturedBody">
+						<div class="libraryFeaturedEyebrow">${eyebrow}</div>
+						<div class="libraryFeaturedTitle">${item.title}</div>
+						<div class="libraryFeaturedAuthor">by ${author}</div>
+						<div class="libraryFeaturedMeta">
+							<span>${this.getLength(item.size)}</span>
+							<span class="libraryMetaDot">&middot;</span>
+							<span>${this.formatRelativeOpened(item.lastOpened)}</span>
+						</div>
+						<div class="libraryFeaturedProgressRow">
+							<div class="libraryFeaturedProgressTrack">
+								<div class="libraryFeaturedProgressFill" style="width: ${clampedWidth}%;"></div>
+							</div>
+							<span class="libraryFeaturedProgressText">${roundedPct}% complete</span>
+						</div>
+						<div class="libraryFeaturedActions">
+							<button class="libraryFeaturedPrimaryBtn" type="button">${ctaLabel}</button>
+							<button class="libraryFeaturedSecondaryBtn libraryCardInfoBtn" type="button">
+								<img src="assets/info.png" class="buttonIconImage" draggable="false">
+								Details
+							</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		`;
+	}
+
 	async renderBooks(options = {}) {
 		if (this.currentlyRendering) {
 			this.pendingBookRender = true;
@@ -461,18 +669,30 @@ class Interface {
 			container.classList.toggle("libraryGridBooksHolder", this.libraryFormat === "grid");
 
 			const books = await reader.store.loadLibrary();
-			const library = this.sortBooks(this.filterBooks(books));
+			const positionsByTitle = new Map();
+			for (const item of books) {
+				const position = await reader.store.loadPosition(item.title);
+				positionsByTitle.set(item.title, position.percentage || 0);
+			}
+
+			const statusFiltersElem = document.querySelector("#libraryStatusFilters");
+			if (statusFiltersElem) {
+				statusFiltersElem.style.display = books.length > 0 ? "flex" : "none";
+			}
+
+			let filteredBooks = this.filterBooks(books);
+			if (this.libraryStatusFilter !== "all") {
+				filteredBooks = filteredBooks.filter(item =>
+					this.getBookStatus(positionsByTitle.get(item.title)) === this.libraryStatusFilter
+				);
+			}
+			const library = this.sortBooks(filteredBooks);
 			let allHTML = "";
 
-		for (const item of library) {
-			const position = await reader.store.loadPosition(item.title);
-			const percentage = position.percentage;
-
-			const author = item.attributes["Creator"] || "Unknown";
-			let bookElemClass = this.libraryFormat === "list" ? "libraryItem" : "libraryGridItem";
-			let itemHTML = "";
-
-			if (this.libraryFormat === "list") {
+		if (this.libraryFormat === "list") {
+			for (const item of library) {
+				const percentage = positionsByTitle.get(item.title) || 0;
+				const author = item.attributes["Creator"] || "Unknown";
 				const lastOpened = item.lastOpened
 					? new Date(item.lastOpened)
 						.toLocaleDateString(
@@ -481,7 +701,7 @@ class Interface {
 						)
 					: "&mdash;";
 
-				itemHTML = `
+				const itemHTML = `
 					<div class="libraryImage">
 						<img src="${item.cover}" draggable="false">
 					</div>
@@ -496,36 +716,57 @@ class Interface {
 							style="width: ${Math.round(percentage * 100) / 100}%;"></div>
 					</div>
 				`;
-			} else {
-				itemHTML = `
-					<div class="libraryGridImage">
-						<img src="${item.cover}" draggable="false">
-					</div>
-					<div class="libraryGridTitle"><span>${item.title}</span></div>
-					<div class="libraryGridAuthor"><span>${author}</span></div>
-					<div class="libraryGridProgress"><span>${Math.round(percentage)}% complete</span></div>
-					<div class="libraryProgressBar">
-						<div
-							class="libraryProgressBarInside"
-							style="width: ${Math.round(percentage * 100) / 100}%;"></div>
+
+				allHTML += `
+					<div class="libraryItem libaryElement" title="${item.title}">
+						${itemHTML}
 					</div>
 				`;
 			}
+		} else if (library.length > 0) {
+			const showFeatured = !this.librarySearchTerm.trim() && this.libraryStatusFilter === "all" && library.length > 1;
+			let featuredBook = null;
 
-			allHTML += `
-				<div class="${bookElemClass} libaryElement" title="${item.title}">
-					${itemHTML}
-				</div>
-			`;
+			if (showFeatured) {
+				const sortedByOpened = [...library].sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+				featuredBook = sortedByOpened.find(b => this.getBookStatus(positionsByTitle.get(b.title)) === "reading")
+					|| sortedByOpened[0];
+			}
+
+			if (featuredBook) {
+				allHTML += this.renderFeaturedSectionHTML(featuredBook, positionsByTitle.get(featuredBook.title) || 0);
+				allHTML += `<div class="libraryShelfHeader">All Books <span>(${library.length})</span></div>`;
+			}
+
+			let cardsHTML = "";
+			for (const item of library) {
+				const percentage = positionsByTitle.get(item.title) || 0;
+				cardsHTML += `
+					<div class="libraryGridItem libraryGridCard libaryElement" title="${item.title}">
+						${this.renderGridCardHTML(item, percentage)}
+					</div>
+				`;
+			}
+			allHTML += `<div class="libraryShelfGrid">${cardsHTML}</div>`;
 		}
 
 		if (library.length === 0) {
+			const hasFilters = this.librarySearchTerm.length > 0 || this.libraryStatusFilter !== "all";
 			allHTML = `
-				<div class="libraryItem libraryEmpty">
+				<div class="libraryItem libraryEmpty ${this.libraryFormat === "grid" ? "libraryEmptyCard" : ""}">
 					<div class="libraryEmptyText">
-						${this.librarySearchTerm.length === 0
-							? "Your library is empty. Add a book to get started."
-							: "There are no results for that search term."}
+						${books.length === 0
+							? "Your library is empty. Add an EPUB book to get started."
+							: hasFilters
+								? "No books match your current search or filter."
+								: "Your library is empty."}
+					</div>
+					<div class="libraryEmptyActions">
+						${books.length === 0
+							? `<button type="button" class="libraryEmptyBtn" id="libraryEmptyAddBtn">Add book</button>`
+							: hasFilters
+								? `<button type="button" class="libraryEmptyBtn" id="libraryEmptyClearBtn">Clear filters</button>`
+								: ""}
 					</div>
 				</div>
 			`;
@@ -592,28 +833,68 @@ class Interface {
 			});
 		});
 
+		container.querySelectorAll(".libraryCardInfoBtn").forEach(btn => {
+			btn.addEventListener("click", event => {
+				event.stopPropagation();
+				const card = btn.closest(".libaryElement");
+				if (card) {
+					this.openInfoBox(card.title);
+				}
+			});
+		});
+
+		const emptyAddBtn = container.querySelector("#libraryEmptyAddBtn");
+		if (emptyAddBtn) {
+			emptyAddBtn.addEventListener("click", () => {
+				const fileInput = document.querySelector("#fileInput");
+				if (fileInput) {
+					fileInput.click();
+				}
+			});
+		}
+
+		const emptyClearBtn = container.querySelector("#libraryEmptyClearBtn");
+		if (emptyClearBtn) {
+			emptyClearBtn.addEventListener("click", () => {
+				this.librarySearchTerm = "";
+				this.libraryStatusFilter = "all";
+				const searchInput = document.querySelector(".librarySearchInput");
+				if (searchInput) {
+					searchInput.value = "";
+				}
+				document.querySelectorAll("#libraryStatusFilters .libraryFilterPill").forEach(btn => {
+					btn.classList.toggle("active", btn.dataset.status === "all");
+				});
+				this.renderBooks({ animateItems: true });
+			});
+		}
+
 		if (this.libraryFormat === "list") {
 			reader.util.loadElem(".libraryTitle").addEventListener("click", () => {
 				this.libraryDescending = this.libraryFilter === "title" ? !this.libraryDescending : true;
 				this.libraryFilter = "title";
+				this.syncLibrarySortControls();
 				this.renderBooks({ animateItems: true });
 			});
 
 			reader.util.loadElem(".libraryAuthor").addEventListener("click", () => {
 				this.libraryDescending = this.libraryFilter === "author" ? !this.libraryDescending : true;
 				this.libraryFilter = "author";
+				this.syncLibrarySortControls();
 				this.renderBooks({ animateItems: true });
 			});
 
 			reader.util.loadElem(".librarySize").addEventListener("click", () => {
 				this.libraryDescending = this.libraryFilter === "size" ? !this.libraryDescending : true;
 				this.libraryFilter = "size";
+				this.syncLibrarySortControls();
 				this.renderBooks({ animateItems: true });
 			});
 
 			reader.util.loadElem(".libraryOpened").addEventListener("click", () => {
 				this.libraryDescending = this.libraryFilter === "last-opened" ? !this.libraryDescending : true;
 				this.libraryFilter = "last-opened";
+				this.syncLibrarySortControls();
 				this.renderBooks({ animateItems: true });
 			});
 		}

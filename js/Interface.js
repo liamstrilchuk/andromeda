@@ -1633,7 +1633,107 @@ class Interface {
 	}
 
 	addBook(input) {
-		reader.fileLoaded(input.files[0]);
+		if (!input.files || !input.files[0]) {
+			return;
+		}
+		const file = input.files[0];
+		input.value = "";
+		reader.fileLoaded(file);
+	}
+
+	showBookLoading(fileName) {
+		reader.util.loadAllElems("#bookLoadingContainer")
+			.forEach(elem => elem.remove());
+
+		const container = reader.util
+			.createElement("div", this.container)
+			.setAttributes({
+				id: "bookLoadingContainer",
+				role: "status",
+				"aria-live": "polite"
+			});
+
+		const box = reader.util
+			.createElement("div", container)
+			.setAttributes({ id: "bookLoadingBox" });
+
+		const titleElem = reader.util
+			.createElement("div", box)
+			.setAttributes({ id: "bookLoadingTitle" });
+		titleElem.textContent = fileName ? fileName.replace(/\.epub$/i, "") : "Loading book...";
+
+		const statusElem = reader.util
+			.createElement("div", box)
+			.setAttributes({ id: "bookLoadingStatus" });
+		statusElem.textContent = "Preparing to load book...";
+
+		const track = reader.util
+			.createElement("div", box)
+			.setAttributes({ id: "bookLoadingProgressTrack" });
+
+		const bar = reader.util
+			.createElement("div", track)
+			.setAttributes({ id: "bookLoadingProgressBar" });
+		bar.style.width = "0%";
+
+		const detailElem = reader.util
+			.createElement("div", box)
+			.setAttributes({ id: "bookLoadingDetail" });
+		detailElem.textContent = "0%";
+
+		if (!this.prefersReducedMotion()) {
+			container.classList.add("modal-enter");
+			requestAnimationFrame(() => {
+				container.classList.remove("modal-enter");
+			});
+		}
+	}
+
+	updateBookLoading({ title, status, progress, detail } = {}) {
+		const container = this.container.querySelector("#bookLoadingContainer");
+		if (!container || container.dataset.closing === "true") {
+			return;
+		}
+		if (title) {
+			const titleElem = container.querySelector("#bookLoadingTitle");
+			if (titleElem) {
+				titleElem.textContent = title;
+			}
+		}
+		if (status) {
+			const statusElem = container.querySelector("#bookLoadingStatus");
+			if (statusElem) {
+				statusElem.textContent = status;
+			}
+		}
+		if (typeof progress === "number") {
+			const bar = container.querySelector("#bookLoadingProgressBar");
+			if (bar) {
+				bar.style.width = `${Math.max(0, Math.min(100, progress))}%`;
+			}
+		}
+		if (detail !== undefined) {
+			const detailElem = container.querySelector("#bookLoadingDetail");
+			if (detailElem) {
+				detailElem.textContent = detail;
+			}
+		}
+	}
+
+	async hideBookLoading() {
+		const container = this.container.querySelector("#bookLoadingContainer");
+		if (!container || container.dataset.closing === "true") {
+			return;
+		}
+		container.dataset.closing = "true";
+
+		if (!this.prefersReducedMotion()) {
+			container.classList.remove("modal-enter");
+			container.classList.add("modal-exit");
+			await this.waitForTransition(container, 180);
+		}
+
+		container.remove();
 	}
 
 	createInfoBox(html, title) {

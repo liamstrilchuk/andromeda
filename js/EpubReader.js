@@ -18,7 +18,20 @@ class EpubReader {
 	}
 
 	async fileLoaded(file) {
-		this.bookLoaded(await this.loader.load(file));
+		if (!file || this.interface.isTransitioning) {
+			return;
+		}
+		this.interface.showBookLoading(file.name);
+		try {
+			const book = await this.loader.load(file, progress => {
+				this.interface.updateBookLoading(progress);
+			});
+			await this.interface.hideBookLoading();
+			await this.bookLoaded(book);
+		} catch (error) {
+			await this.interface.hideBookLoading();
+			console.error(error);
+		}
 	}
 
 	async bookLoaded(book) {

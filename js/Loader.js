@@ -3,20 +3,42 @@ class Loader {
 		this.settings = settings;
 	}
 
-	load(file) {
-		return new Promise((resolve, _reject) => {
+	load(file, onProgress) {
+		return new Promise((resolve, reject) => {
 			const zip = new JSZip();
 
-			zip.loadAsync(file).then(async zip => {
-				resolve(await this.parse(zip));
+			if (onProgress) {
+				onProgress({
+					status: "Opening EPUB archive...",
+					progress: 5,
+					detail: "5%"
+				});
+			}
+
+			zip.loadAsync(file).then(async loadedZip => {
+				try {
+					resolve(await this.parse(loadedZip, onProgress));
+				} catch (error) {
+					console.error("Error parsing file: " + error);
+					alert("Unfortunately, an error occurred while loading the file. It may be corrupted.");
+					reject(error);
+				}
 			}, error => {
 				console.error("Error loading file: " + error);
 				alert("Unfortunately, an error occurred while loading the file. It may be corrupted.");
+				reject(error);
 			});
 		});
 	}
 
-	async parse(zip) {
+	async parse(zip, onProgress) {
+		if (onProgress) {
+			onProgress({
+				status: "Reading book metadata...",
+				progress: 12,
+				detail: "12%"
+			});
+		}
 		const [ opfPath, opfName ] = this.getOpfPath(zip);
 
 		const opf = await zip.file(opfPath + opfName).async("text");
@@ -90,15 +112,39 @@ class Loader {
 		});
 
 		// check if book is already in library
+		if (onProgress) {
+			onProgress({
+				title: title || undefined,
+				status: "Checking library...",
+				progress: 20,
+				detail: "20%"
+			});
+		}
 		const library = await reader.store.loadLibrary();
 		for (const elem of library) {
 			if (elem.title === title) {
+				if (onProgress) {
+					onProgress({
+						title: title || undefined,
+						status: "Opening book...",
+						progress: 100,
+						detail: "100%"
+					});
+				}
 				return elem;
 			}
 		}
 
 		const bookData = [];
 		for (let i = 0; i < chapters.length; i++) {
+			if (onProgress) {
+				const progress = 20 + Math.round((i / Math.max(chapters.length, 1)) * 70);
+				onProgress({
+					status: `Processing chapters (${i + 1} / ${chapters.length})...`,
+					progress,
+					detail: `${progress}%`
+				});
+			}
 			const chapterData = await zip.file(chapters[i].href).async("string");
 			let chapterTitle = "";
 			for (let x = 0; x < tableOfContents.length; x++) {
@@ -108,6 +154,14 @@ class Loader {
 				}
 			}
 			bookData.push(await this.parseChapter(chapterData, chapterTitle, chapters[i].href, zip));
+		}
+
+		if (onProgress) {
+			onProgress({
+				status: "Saving book to library...",
+				progress: 92,
+				detail: "92%"
+			});
 		}
 
 		const book = {
@@ -122,6 +176,13 @@ class Loader {
 		};
 
 		await reader.store.saveBook(book);
+		if (onProgress) {
+			onProgress({
+				status: "Opening book...",
+				progress: 100,
+				detail: "100%"
+			});
+		}
 		return book;
 	}
 

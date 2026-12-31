@@ -372,7 +372,7 @@ class Renderer {
 
 		const infobox = reader.util.loadElem("#infoBoxContainer");
 		if (infobox) {
-			infobox.remove();
+			reader.interface.closeInfoBox();
 			return;
 		}
 
@@ -625,7 +625,7 @@ class Renderer {
 			}
 		}
 
-		reader.util.loadAllElems(".bookmarkTooltip").forEach(e => e.remove());
+		this.closeBookmarkTooltips();
 		reader.util.loadAllElems("#reader p.selected")
 			.forEach(e => e.classList.remove("selected"));
 
@@ -655,6 +655,13 @@ class Renderer {
 					"top": `${event.clientY - 70}px`
 				});
 
+				if (!reader.interface.prefersReducedMotion()) {
+					tooltip.classList.add("tooltip-enter");
+					requestAnimationFrame(() => {
+						tooltip.classList.remove("tooltip-enter");
+					});
+				}
+
 				const addBookmark = async (go, event) => {
 					const anchor = paragraphs.indexOf(target);
 
@@ -667,7 +674,7 @@ class Renderer {
 						reader.interface.goToBookmark(this.position.chapter, anchor, true);
 					}
 
-					tooltip.remove();
+					this.closeBookmarkTooltips();
 					event.stopPropagation();
 				};
 
@@ -678,6 +685,27 @@ class Renderer {
 					.addEventListener("mouseup", event => addBookmark(false, event));
 			}
 		}
+	}
+
+	async closeBookmarkTooltips() {
+		const tooltips = reader.util.loadAllElems(".bookmarkTooltip");
+		if (!tooltips.length) {
+			return;
+		}
+		if (reader.interface.prefersReducedMotion()) {
+			tooltips.forEach(e => e.remove());
+			return;
+		}
+		await Promise.all(tooltips.map(async tooltip => {
+			if (tooltip.dataset.closing === "true") {
+				return;
+			}
+			tooltip.dataset.closing = "true";
+			tooltip.classList.remove("tooltip-enter");
+			tooltip.classList.add("tooltip-exit");
+			await reader.interface.waitForTransition(tooltip, 130);
+			tooltip.remove();
+		}));
 	}
 
 	async onMouseMove(event) {

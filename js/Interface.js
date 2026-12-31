@@ -10,8 +10,88 @@ class Interface {
 
 		this.currentView = "library";
 		this.isTransitioning = false;
+		this.tabTransitionToken = 0;
+		this.pendingBookRender = false;
 		
 		inputManager.addListener("mousedown", this.onMouseDown.bind(this));
+	}
+
+	updateNavActiveState() {
+		const navMap = {
+			library: "#navLibrary",
+			goals: "#navGoals",
+			gutenberg: "#navGutenberg",
+			settings: "#navSettings",
+			about: "#navAbout"
+		};
+
+		this.container.querySelectorAll(".navigationBarItem").forEach(elem => {
+			elem.classList.remove("currentNavItem");
+		});
+
+		const activeSelector = navMap[this.currentView];
+		if (activeSelector) {
+			const activeElem = this.container.querySelector(activeSelector);
+			if (activeElem) {
+				activeElem.classList.add("currentNavItem");
+			}
+		}
+	}
+
+	async prepareTabContainer(viewName, title) {
+		const token = ++this.tabTransitionToken;
+		this.currentView = viewName;
+		reader.util.setTitle(title);
+		this.closeContextMenu(true);
+
+		const existingMain = this.container.querySelector(".mainHolder");
+		const existingContainer = this.container.querySelector(".container");
+
+		if (existingMain && existingContainer) {
+			this.updateNavActiveState();
+			if (!this.prefersReducedMotion()) {
+				existingContainer.classList.remove("tab-enter");
+				existingContainer.classList.add("tab-transition", "tab-exit");
+				await this.waitForTransition(existingContainer, 140);
+				if (token !== this.tabTransitionToken) {
+					return null;
+				}
+				existingContainer.classList.remove("tab-exit");
+				existingContainer.classList.add("tab-enter");
+			}
+			existingContainer.scrollTop = 0;
+			return {
+				container: existingContainer,
+				token,
+				animateEnter: !this.prefersReducedMotion()
+			};
+		}
+
+		this.resetContainer();
+		return {
+			container: reader.util.loadElem(".container"),
+			token,
+			animateEnter: false
+		};
+	}
+
+	async finishTabEnter(container, token, animateEnter) {
+		if (!container) {
+			return;
+		}
+		if (!animateEnter || token !== this.tabTransitionToken) {
+			container.classList.remove("tab-enter", "tab-transition");
+			return;
+		}
+		await this.nextFrame();
+		if (token !== this.tabTransitionToken) {
+			return;
+		}
+		container.classList.remove("tab-enter");
+		await this.waitForTransition(container, 220);
+		if (token === this.tabTransitionToken) {
+			container.classList.remove("tab-transition");
+		}
 	}
 
 	resetContainer() {
@@ -79,19 +159,37 @@ class Interface {
 	}
 
 	async createLibrary(options = {}) {
-		this.currentView = "library";
 		reader.renderer.close();
-		reader.util.setTitle("Your Library – Andromeda");
 		reader.util.loadAllElems(".bookmarkTooltip").forEach(e => e.remove());
 
-		this.resetContainer();
-		const mainHolder = this.container.querySelector(".mainHolder");
-		if (options.animateEnter && mainHolder) {
-			mainHolder.classList.add("view-transition", "view-enter-from-reader");
-		}
-		this.libraryFormat = await reader.store.loadSetting("libraryFormat");
+		const isInitialOrReader = options.animateEnter || !this.container.querySelector(".mainHolder");
+		let mainHolder = null;
+		let container = null;
+		let tab = null;
 
-		const container = reader.util.loadElem(".container");
+		if (isInitialOrReader) {
+			this.tabTransitionToken++;
+			this.currentView = "library";
+			reader.util.setTitle("Your Library – Andromeda");
+			this.resetContainer();
+			mainHolder = this.container.querySelector(".mainHolder");
+			if (options.animateEnter && mainHolder) {
+				mainHolder.classList.add("view-transition", "view-enter-from-reader");
+			}
+			container = reader.util.loadElem(".container");
+		} else {
+			tab = await this.prepareTabContainer("library", "Your Library – Andromeda");
+			if (!tab) {
+				return;
+			}
+			container = tab.container;
+		}
+
+		this.libraryFormat = await reader.store.loadSetting("libraryFormat");
+		if (tab && tab.token !== this.tabTransitionToken) {
+			return;
+		}
+
 		container.innerHTML = `
 			<h1 class="sectionHeading">Your Library</h1>
 			<div class="libraryControlsHolder">
@@ -117,15 +215,27 @@ class Interface {
 		`;
 
 		const searchInput = reader.util.loadElem(".librarySearchInput");
+		searchInput.value = this.librarySearchTerm;
 		searchInput.addEventListener("input", () => {
 			this.librarySearchTerm = searchInput.value;
-			this.renderBooks();
+			this.renderBooks({ animateNewItems: true });
 		});
 
-		reader.util.loadElem("#libraryLayoutButton").addEventListener("click", async () => {
+		const layoutButton = reader.util.loadElem("#libraryLayoutButton");
+		layoutButton.addEventListener("click", async () => {
+			const booksHolder = reader.util.loadElem(".libraryBooksHolder");
 			this.libraryFormat = this.libraryFormat === "list" ? "grid" : "list";
+			layoutButton.querySelector("img").src = `assets/${this.libraryFormat === "grid" ? "list" : "grid"}.png`;
 			await reader.store.updateSetting("libraryFormat", this.libraryFormat);
-			this.createLibrary();
+
+			if (booksHolder && !this.prefersReducedMotion()) {
+				booksHolder.classList.add("is-switching");
+				await this.waitForTransition(booksHolder, 130);
+			}
+			await this.renderBooks({ animateItems: true });
+			if (booksHolder) {
+				booksHolder.classList.remove("is-switching");
+			}
 		});
 
 		const fileInput = reader.util.loadElem("#fileInput");
@@ -134,7 +244,7 @@ class Interface {
 		const addButton = reader.util.loadElem("#addButton");
 		addButton.addEventListener("click", () => fileInput.click());
 
-		await this.renderBooks();
+		await this.renderBooks({ animateItems: !options.animateEnter });
 
 		if (options.animateEnter && mainHolder) {
 			await this.nextFrame();
@@ -142,15 +252,18 @@ class Interface {
 			mainHolder.classList.remove("view-enter-from-reader");
 			await this.waitForTransition(mainHolder, 280);
 			mainHolder.classList.remove("view-transition");
+		} else if (tab) {
+			await this.finishTabEnter(tab.container, tab.token, tab.animateEnter);
 		}
 	}
 
 	async createGoals() {
-		this.currentView = "goals";
-		reader.util.setTitle("Reading Goals – Andromeda");
+		const tab = await this.prepareTabContainer("goals", "Reading Goals – Andromeda");
+		if (!tab) {
+			return;
+		}
 
-		this.resetContainer();
-		const container = reader.util.loadElem(".container");
+		const container = tab.container;
 		container.innerHTML = `
 			<h1 class="sectionHeading">Reading Goals</h1>
 			<h2 class="settingsSectionTitle">Time Read by Day</h2>
@@ -180,6 +293,9 @@ class Interface {
 		`;
 
 		const data = await reader.store.getReadingStats();
+		if (tab.token !== this.tabTransitionToken) {
+			return;
+		}
 		let goal = data.goal;
 		const possibleGoals = [60, 300, 600, 900, 1800, 2700, 3600, 5400, 7200, 10800];
 
@@ -196,7 +312,7 @@ class Interface {
 		];
 		const currentDate = new Date();
 
-		const showNewMonth = (month) => {
+		const showNewMonth = (month, direction = 0) => {
 			calendarMonthName.innerHTML = `${monthNames[month.getMonth()]} ${month.getFullYear()}`;
 			calendarContainer.innerHTML = "";
 
@@ -272,6 +388,15 @@ class Interface {
 			calendarRows
 				.filter((_, i) => i > currentRow || (i === currentRow && next.getDay() === 0))
 				.forEach(e => e.remove());
+
+			if (direction !== 0 && !this.prefersReducedMotion()) {
+				const animClass = direction < 0 ? "calendar-enter-left" : "calendar-enter-right";
+				calendarContainer.classList.remove("calendar-enter-left", "calendar-enter-right");
+				calendarContainer.classList.add(animClass);
+				requestAnimationFrame(() => {
+					calendarContainer.classList.remove(animClass);
+				});
+			}
 		}
 
 		let currentlyShown = new Date(currentDate.getFullYear(), currentDate.getMonth());
@@ -284,7 +409,7 @@ class Interface {
 				return;
 			}
 			currentlyShown = newDate;
-			showNewMonth(currentlyShown);
+			showNewMonth(currentlyShown, -1);
 		});
 
 		calendarRight.addEventListener("click", () => {
@@ -294,7 +419,7 @@ class Interface {
 				return;
 			}
 			currentlyShown = newDate;
-			showNewMonth(currentlyShown);
+			showNewMonth(currentlyShown, 1);
 		});
 
 		const changeGoal = async (indexAdj) => {
@@ -317,23 +442,27 @@ class Interface {
 
 		reader.util.loadElem("#rgbLeft").addEventListener("click", () => changeGoal(-1));
 		reader.util.loadElem("#rgbRight").addEventListener("click", () => changeGoal(1));
-		changeGoal(0);
+		await changeGoal(0);
+		await this.finishTabEnter(tab.container, tab.token, tab.animateEnter);
 	}
 
-	async renderBooks() {
+	async renderBooks(options = {}) {
 		if (this.currentlyRendering) {
+			this.pendingBookRender = true;
 			return;
 		}
 		this.currentlyRendering = true;
-		const container = reader.util.loadElem(".libraryBooksHolder");
+		try {
+			const container = reader.util.loadElem(".libraryBooksHolder");
+			if (!container) {
+				return;
+			}
 
-		if (this.libraryFormat === "grid") {
-			container.classList.add("libraryGridBooksHolder");
-		}
+			container.classList.toggle("libraryGridBooksHolder", this.libraryFormat === "grid");
 
-		const books = await reader.store.loadLibrary();
-		const library = this.sortBooks(this.filterBooks(books));
-		let allHTML = "";
+			const books = await reader.store.loadLibrary();
+			const library = this.sortBooks(this.filterBooks(books));
+			let allHTML = "";
 
 		for (const item of library) {
 			const position = await reader.store.loadPosition(item.title);
@@ -431,7 +560,29 @@ class Interface {
 			` + allHTML;
 		}
 
+		const prevTitles = new Set([...container.querySelectorAll(".libaryElement")].map(e => e.title));
+		const wasEmpty = Boolean(container.querySelector(".libraryEmpty"));
+
 		container.innerHTML = allHTML;
+
+		if (options.animateItems && !this.prefersReducedMotion()) {
+			container.classList.remove("animate-items");
+			void container.offsetWidth;
+			container.classList.add("animate-items");
+		} else if (options.animateNewItems && !this.prefersReducedMotion()) {
+			container.classList.remove("animate-items");
+			container.querySelectorAll(".libaryElement").forEach(elem => {
+				if (!prevTitles.has(elem.title)) {
+					elem.classList.add("item-enter");
+				}
+			});
+			const emptyElem = container.querySelector(".libraryEmpty");
+			if (emptyElem && !wasEmpty) {
+				emptyElem.classList.add("item-enter");
+			}
+		} else {
+			container.classList.remove("animate-items");
+		}
 
 		reader.util.loadAllElems(".libaryElement").forEach(elem => {
 			elem.addEventListener("click", () => this.loadBook(elem.title));
@@ -445,33 +596,38 @@ class Interface {
 			reader.util.loadElem(".libraryTitle").addEventListener("click", () => {
 				this.libraryDescending = this.libraryFilter === "title" ? !this.libraryDescending : true;
 				this.libraryFilter = "title";
-				this.renderBooks();
+				this.renderBooks({ animateItems: true });
 			});
 
 			reader.util.loadElem(".libraryAuthor").addEventListener("click", () => {
 				this.libraryDescending = this.libraryFilter === "author" ? !this.libraryDescending : true;
 				this.libraryFilter = "author";
-				this.renderBooks();
+				this.renderBooks({ animateItems: true });
 			});
 
 			reader.util.loadElem(".librarySize").addEventListener("click", () => {
 				this.libraryDescending = this.libraryFilter === "size" ? !this.libraryDescending : true;
 				this.libraryFilter = "size";
-				this.renderBooks();
+				this.renderBooks({ animateItems: true });
 			});
 
 			reader.util.loadElem(".libraryOpened").addEventListener("click", () => {
 				this.libraryDescending = this.libraryFilter === "last-opened" ? !this.libraryDescending : true;
 				this.libraryFilter = "last-opened";
-				this.renderBooks();
+				this.renderBooks({ animateItems: true });
 			});
 		}
-
-		this.currentlyRendering = false;
+		} finally {
+			this.currentlyRendering = false;
+			if (this.pendingBookRender) {
+				this.pendingBookRender = false;
+				this.renderBooks(options);
+			}
+		}
 	}
 
 	openBookContextMenu(event, title) {
-		reader.util.loadAllElems(".contextMenu").forEach(elem => elem.remove());
+		this.closeContextMenu(true);
 		const contextMenu = reader.util.createElement("div", this.container, "contextMenu");
 
 		contextMenu.innerHTML = `
@@ -484,8 +640,16 @@ class Interface {
 		contextMenu.style.left = `${event.clientX}px`;
 		if (event.clientY + contextMenu.clientHeight > window.innerHeight) {
 			contextMenu.style.top = `${event.clientY - contextMenu.clientHeight}px`;
+			contextMenu.classList.add("context-flip-y");
 		} else {
 			contextMenu.style.top = `${event.clientY}px`;
+		}
+
+		if (!this.prefersReducedMotion()) {
+			contextMenu.classList.add("menu-enter");
+			requestAnimationFrame(() => {
+				contextMenu.classList.remove("menu-enter");
+			});
 		}
 
 		contextMenu.addEventListener("click", event => {
@@ -505,8 +669,29 @@ class Interface {
 				this.openDeleteDialog(title);
 			}
 
-			contextMenu.remove();
+			this.closeContextMenu();
 		});
+	}
+
+	async closeContextMenu(immediate = false) {
+		const menus = reader.util.loadAllElems(".contextMenu");
+		if (!menus.length) {
+			return;
+		}
+		if (immediate || this.prefersReducedMotion()) {
+			menus.forEach(elem => elem.remove());
+			return;
+		}
+		await Promise.all(menus.map(async menu => {
+			if (menu.dataset.closing === "true") {
+				return;
+			}
+			menu.dataset.closing = "true";
+			menu.classList.remove("menu-enter");
+			menu.classList.add("menu-exit");
+			await this.waitForTransition(menu, 130);
+			menu.remove();
+		}));
 	}
 
 	onMouseDown(event) {
@@ -515,7 +700,7 @@ class Interface {
 		}
 
 		if (!event.target.className.includes("contextMenu")) {
-			reader.util.loadAllElems(".contextMenu").forEach(elem => elem.remove());
+			this.closeContextMenu();
 		}
 	}
 
@@ -564,36 +749,55 @@ class Interface {
 		return books;
 	}
 
-	async createGutenberg(search="") {
-		this.currentView = "gutenberg";
-		this.resetContainer();
-		reader.util.setTitle("Project Gutenberg – Andromeda");
+	async createGutenberg(search="", isSearch=false) {
+		let tab = null;
+		let container = null;
 
-		const container = reader.util.loadElem(".container");
+		if (isSearch && this.currentView === "gutenberg") {
+			tab = { token: this.tabTransitionToken, container: reader.util.loadElem(".container"), animateEnter: false };
+			container = tab.container;
+		} else {
+			tab = await this.prepareTabContainer("gutenberg", "Project Gutenberg – Andromeda");
+			if (!tab) {
+				return;
+			}
+			container = tab.container;
+		}
 
-		container.innerHTML = `
-			<h1 class="sectionHeading">Project Gutenberg</h1>
-			<div class="libraryControlsHolder">
-				<div class="libraryControlsSection">
-					<div class="librarySearchInputHolder">
-						<img src="assets/browse.png" class="librarySearchInputIcon" draggable="false">
-						<input
-							class="librarySearchInput"
-							placeholder="Search for title or author..."
-							value="${search}">
+		if (!isSearch || this.currentView !== "gutenberg" || !container.querySelector(".libraryBooksHolder")) {
+			container.innerHTML = `
+				<h1 class="sectionHeading">Project Gutenberg</h1>
+				<div class="libraryControlsHolder">
+					<div class="libraryControlsSection">
+						<div class="librarySearchInputHolder">
+							<img src="assets/browse.png" class="librarySearchInputIcon" draggable="false">
+							<input
+								class="librarySearchInput"
+								placeholder="Search for title or author..."
+								value="${search}">
+						</div>
+						<button id="gutenbergSearchButton">Search</button>
 					</div>
-					<button id="gutenbergSearchButton">Search</button>
 				</div>
-			</div>
-			<div class="libraryBooksHolder"></div>
-		`;
+				<div class="libraryBooksHolder"></div>
+			`;
 
-		const searchButton = reader.util.loadElem("#gutenbergSearchButton");
-		const searchInput = reader.util.loadElem(".librarySearchInput");
+			const searchButton = reader.util.loadElem("#gutenbergSearchButton");
+			const searchInput = reader.util.loadElem(".librarySearchInput");
 
-		searchButton.addEventListener("click", () => this.createGutenberg(searchInput.value));
+			searchButton.addEventListener("click", () => this.createGutenberg(searchInput.value, true));
+			searchInput.addEventListener("keydown", event => {
+				if (event.key === "Enter") {
+					this.createGutenberg(searchInput.value, true);
+				}
+			});
+		}
 
 		const booksHolder = reader.util.loadElem(".libraryBooksHolder");
+		if (isSearch && !this.prefersReducedMotion()) {
+			booksHolder.classList.add("is-switching");
+			await this.waitForTransition(booksHolder, 130);
+		}
 		booksHolder.innerHTML = `
 			<div class="libraryItem libraryHeader">
 				<div class="libraryImage"></div>
@@ -615,10 +819,17 @@ class Interface {
 			</div>
 		`;
 
+		if (tab.animateEnter) {
+			await this.finishTabEnter(tab.container, tab.token, tab.animateEnter);
+		}
+
 		const gutenberg = await reader.gutenberg.loadBooks("popular", search);
+		if (tab.token !== this.tabTransitionToken) {
+			return;
+		}
 
 		for (const item of gutenberg) {
-			const bookElem = reader.util.createElement("div", booksHolder, "libraryItem").setAttributes({
+			const bookElem = reader.util.createElement("div", booksHolder, "libraryItem libaryElement").setAttributes({
 				title: item.title
 			});
 
@@ -639,15 +850,24 @@ class Interface {
 				</div>
 			`;
 		}
+
+		booksHolder.classList.remove("is-switching");
+		if (!this.prefersReducedMotion()) {
+			booksHolder.classList.remove("animate-items");
+			void booksHolder.offsetWidth;
+			booksHolder.classList.add("animate-items");
+		}
 	}
 
 	async createSettings(container, isSmall=false) {
 		const isReader = this.currentView === "reader";
+		let tab = null;
 		if (!container) {
-			this.currentView = "settings";
-			this.resetContainer();
-			reader.util.setTitle("Settings – Andromeda");
-			container = reader.util.loadElem(".container");
+			tab = await this.prepareTabContainer("settings", "Settings – Andromeda");
+			if (!tab) {
+				return;
+			}
+			container = tab.container;
 		}
 
 		const fontSize = await reader.store.loadSetting("fontSize");
@@ -657,6 +877,9 @@ class Interface {
 		const font = await reader.store.loadSetting("font");
 		const disableDrag = await reader.store.loadSetting("disableDrag");
 		const disableStylesheets = await reader.store.loadSetting("disableStylesheets");
+		if (tab && tab.token !== this.tabTransitionToken) {
+			return;
+		}
 
 		container.innerHTML = `
 			${isSmall ? "" : `<h1 class="sectionHeading">Settings</h1>`}
@@ -829,10 +1052,23 @@ class Interface {
 			}
 		});
 
-		reader.util.loadAllElems(".scrollingModeOption").forEach(elem => {
+		const updateTextOptionCheck = (selector, selectedElem) => {
+			container.querySelectorAll(selector).forEach(opt => {
+				const existingCheck = opt.querySelector("img");
+				if (existingCheck) {
+					existingCheck.remove();
+				}
+			});
+			const check = document.createElement("img");
+			check.className = "buttonIconImage";
+			check.src = "assets/check.png";
+			selectedElem.appendChild(check);
+		};
+
+		container.querySelectorAll(".scrollingModeOption").forEach(elem => {
 			elem.addEventListener("click", async () => {
-				await reader.store.updateSetting("scrollingMode", elem.innerText.toLowerCase());
-				this.createSettings(container, isSmall);
+				await reader.store.updateSetting("scrollingMode", elem.innerText.trim().toLowerCase());
+				updateTextOptionCheck(".scrollingModeOption", elem);
 				
 				if (isReader) {
 					reader.renderer.onResize(true);
@@ -840,10 +1076,10 @@ class Interface {
 			});
 		});
 
-		reader.util.loadAllElems(".fontOption").forEach(elem => {
+		container.querySelectorAll(".fontOption").forEach(elem => {
 			elem.addEventListener("click", async () => {
-				await reader.store.updateSetting("font", elem.innerText.toLowerCase());
-				this.createSettings(container, isSmall);
+				await reader.store.updateSetting("font", elem.innerText.trim().toLowerCase());
+				updateTextOptionCheck(".fontOption", elem);
 				
 				if (isReader) {
 					reader.renderer.onResize(true);
@@ -851,7 +1087,7 @@ class Interface {
 			});
 		});
 
-		reader.util.loadAllElems(".settingsCheckSlider").forEach(elem => {
+		container.querySelectorAll(".settingsCheckSlider").forEach(elem => {
 			elem.addEventListener("click", async () => {
 				const active = ![...elem.classList].includes("active");
 				active ? elem.classList.add("active") : elem.classList.remove("active");
@@ -862,14 +1098,19 @@ class Interface {
 				}
 			});
 		});
+
+		if (tab) {
+			await this.finishTabEnter(tab.container, tab.token, tab.animateEnter);
+		}
 	}
 
-	createAbout() {
-		this.currentView = "about";
-		this.resetContainer();
-		reader.util.setTitle("About – Andromeda");
+	async createAbout() {
+		const tab = await this.prepareTabContainer("about", "About – Andromeda");
+		if (!tab) {
+			return;
+		}
 
-		const container = reader.util.loadElem(".container");
+		const container = tab.container;
 
 		container.innerHTML = `
 			<div class="aboutContainer">
@@ -887,6 +1128,8 @@ class Interface {
 				<div class="aboutText">Created by Liam Strilchuk</div>
 			</div>
 		`;
+
+		await this.finishTabEnter(tab.container, tab.token, tab.animateEnter);
 	}
 
 	createReader() {
@@ -1113,16 +1356,29 @@ class Interface {
 	}
 
 	createInfoBox(html, title) {
-		reader.util.loadAllElems("#infoBoxContainer")
-			.forEach(elem => elem.remove());
+		const existing = this.container.querySelector("#infoBoxContainer");
+		let infoBoxContainer = existing && existing.dataset.closing !== "true" ? existing : null;
+		let infoBox = infoBoxContainer ? infoBoxContainer.querySelector("#infoBox") : null;
+		const isNew = !infoBoxContainer || !infoBox;
 
-		const infoBoxContainer = reader.util
-			.createElement("div", this.container)
-			.setAttributes({ id: "infoBoxContainer" });
+		if (isNew) {
+			reader.util.loadAllElems("#infoBoxContainer")
+				.forEach(elem => elem.remove());
 
-		const infoBox = reader.util
-			.createElement("div", infoBoxContainer)
-			.setAttributes({ id: "infoBox" });
+			infoBoxContainer = reader.util
+				.createElement("div", this.container)
+				.setAttributes({ id: "infoBoxContainer" });
+
+			infoBox = reader.util
+				.createElement("div", infoBoxContainer)
+				.setAttributes({ id: "infoBox" });
+
+			infoBoxContainer.addEventListener("click", event => {
+				if (event.target === infoBoxContainer) {
+					this.closeInfoBox();
+				}
+			});
+		}
 
 		infoBox.innerHTML = `
 			${title ? `<div class="infoBoxItem">
@@ -1134,9 +1390,32 @@ class Interface {
 		if (title) {
 			infoBox.querySelector("#infoBoxButtonClose").addEventListener(
 				"click",
-				() => infoBoxContainer.remove()
+				() => this.closeInfoBox()
 			);
 		}
+
+		if (isNew && !this.prefersReducedMotion()) {
+			infoBoxContainer.classList.add("modal-enter");
+			requestAnimationFrame(() => {
+				infoBoxContainer.classList.remove("modal-enter");
+			});
+		}
+	}
+
+	async closeInfoBox() {
+		const infoBoxContainer = this.container.querySelector("#infoBoxContainer");
+		if (!infoBoxContainer || infoBoxContainer.dataset.closing === "true") {
+			return;
+		}
+		infoBoxContainer.dataset.closing = "true";
+
+		if (!this.prefersReducedMotion()) {
+			infoBoxContainer.classList.remove("modal-enter");
+			infoBoxContainer.classList.add("modal-exit");
+			await this.waitForTransition(infoBoxContainer, 180);
+		}
+
+		infoBoxContainer.remove();
 	}
 
 	async openBookmarks() {
@@ -1256,8 +1535,7 @@ class Interface {
 			const bookmark = getBookmarkById(elem.dataset["bid"]);
 
 			elem.addEventListener("click", async () => {
-				reader.util.loadAllElems("#infoBoxContainer")
-					.forEach(elem => elem.remove());
+				await this.closeInfoBox();
 
 				reader.renderer.position.chapter = bookmark.chapter;
 				await reader.renderer.loadChapter(bookmark.anchor);
@@ -1318,7 +1596,7 @@ class Interface {
 				if (chapter) {
 					reader.renderer.position.chapter = reader.renderer.book.contents.indexOf(chapter);
 					reader.renderer.loadChapter();
-					reader.util.loadElem("#infoBoxContainer").remove();
+					this.closeInfoBox();
 				}
 			});
 		});
@@ -1345,12 +1623,13 @@ class Interface {
 
 		reader.util.loadElem("#deleteBookButton").addEventListener("click", async () => {
 			await reader.store.removeFromLibrary(title);
-			this.createLibrary();
+			await this.closeInfoBox();
+			await this.renderBooks({ animateItems: true });
 		});
 
 		reader.util.loadElem("#cancelDeleteButton").addEventListener(
 			"click",
-			() => reader.util.loadElem("#infoBoxContainer").remove()
+			() => this.closeInfoBox()
 		);
 	}
 }

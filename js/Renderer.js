@@ -20,6 +20,13 @@ class Renderer {
 		this.initialLeft = 0;
 		this.isMouseDown = false;
 		this.borderWidth = 0;
+
+		this.escapeHoldActive = false;
+		this.escapeHoldStart = 0;
+		this.escapeHoldTimer = null;
+		this.escapeHoldFrame = null;
+		this.escapeExitTriggered = false;
+		this.escapeHoldDuration = 500;
 	}
 
 	async load(book, position) {
@@ -27,6 +34,8 @@ class Renderer {
 		this.position = position;
 		this.readerStylesheet = reader.util.createElement("style", document.head);
 		this.lastPageTime = new Date().getTime();
+		this.escapeExitTriggered = false;
+		this.cancelEscapeHold();
 
 		const anchor = this.position.anchor || 0;
 		await this.loadChapter(this.position.anchor);
@@ -77,10 +86,24 @@ class Renderer {
 			)
 		]);
 		this.listeners.push([
-			null,
-			reader.inputManager.onKeys(
-				[ "Escape" ],
-				this.escape.bind(this)
+			"keydown",
+			reader.inputManager.addListener(
+				"keydown",
+				this.onEscapeKeyDown.bind(this)
+			)
+		]);
+		this.listeners.push([
+			"keyup",
+			reader.inputManager.addListener(
+				"keyup",
+				this.onEscapeKeyUp.bind(this)
+			)
+		]);
+		this.listeners.push([
+			"blur",
+			reader.inputManager.addListener(
+				"blur",
+				this.cancelEscapeHold.bind(this)
 			)
 		]);
 
@@ -318,22 +341,120 @@ class Renderer {
 	}
 
 	close() {
+		this.cancelEscapeHold();
+		this.escapeExitTriggered = false;
 		this.listeners.forEach(l => reader.inputManager.removeListener(l[0], l[1]));
 		window.clearTimeout(this.overlayTimeout);
 		this.listeners = [];
 	}
 
-	escape() {
-		if (document.activeElement.tagName.toLowerCase() === "textarea") {
+	isEditingText() {
+		const active = document.activeElement;
+		if (!active) {
+			return false;
+		}
+		const tag = active.tagName.toLowerCase();
+		return tag === "textarea" || tag === "input" || active.isContentEditable;
+	}
+
+	onEscapeKeyDown(event) {
+		if (event.key !== "Escape") {
 			return;
 		}
-		const infobox = reader.util.loadElem("#infoBoxContainer");
 
+		if (event.repeat || this.escapeHoldActive || this.escapeExitTriggered || reader.interface.isTransitioning) {
+			return;
+		}
+
+		if (this.isEditingText()) {
+			return;
+		}
+
+		const infobox = reader.util.loadElem("#infoBoxContainer");
 		if (infobox) {
 			infobox.remove();
 			return;
 		}
 
+		this.startEscapeHold();
+	}
+
+	onEscapeKeyUp(event) {
+		if (event.key === "Escape") {
+			this.cancelEscapeHold();
+		}
+	}
+
+	startEscapeHold() {
+		this.escapeHoldActive = true;
+		this.escapeHoldStart = performance.now();
+
+		const indicator = reader.util.loadElem("#escapeHoldIndicator");
+		const progress = reader.util.loadElem("#escapeHoldProgress");
+		if (indicator) {
+			indicator.classList.add("visible");
+		}
+		if (progress) {
+			progress.style.width = "0%";
+		}
+
+		const updateProgress = () => {
+			if (!this.escapeHoldActive) {
+				return;
+			}
+			if (this.isEditingText()) {
+				this.cancelEscapeHold();
+				return;
+			}
+			const elapsed = performance.now() - this.escapeHoldStart;
+			const ratio = Math.min(elapsed / this.escapeHoldDuration, 1);
+			if (progress) {
+				progress.style.width = `${ratio * 100}%`;
+			}
+			if (ratio >= 1) {
+				this.completeEscapeHold();
+				return;
+			}
+			this.escapeHoldFrame = window.requestAnimationFrame(updateProgress);
+		};
+
+		this.escapeHoldFrame = window.requestAnimationFrame(updateProgress);
+		this.escapeHoldTimer = window.setTimeout(() => {
+			if (this.escapeHoldActive) {
+				this.completeEscapeHold();
+			}
+		}, this.escapeHoldDuration);
+	}
+
+	cancelEscapeHold() {
+		if (!this.escapeHoldActive && !this.escapeHoldTimer && !this.escapeHoldFrame) {
+			return;
+		}
+		this.escapeHoldActive = false;
+		if (this.escapeHoldTimer) {
+			window.clearTimeout(this.escapeHoldTimer);
+			this.escapeHoldTimer = null;
+		}
+		if (this.escapeHoldFrame) {
+			window.cancelAnimationFrame(this.escapeHoldFrame);
+			this.escapeHoldFrame = null;
+		}
+		const indicator = reader.util.loadElem("#escapeHoldIndicator");
+		const progress = reader.util.loadElem("#escapeHoldProgress");
+		if (indicator) {
+			indicator.classList.remove("visible");
+		}
+		if (progress) {
+			progress.style.width = "0%";
+		}
+	}
+
+	completeEscapeHold() {
+		if (!this.escapeHoldActive || this.escapeExitTriggered) {
+			return;
+		}
+		this.escapeExitTriggered = true;
+		this.cancelEscapeHold();
 		reader.interface.closeReader();
 	}
 

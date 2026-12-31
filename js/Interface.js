@@ -935,6 +935,12 @@ class Interface {
 				<div id="loadingAnimation"></div>
 			</div>
 			<div id="overlayTooltip"></div>
+			<div id="escapeHoldIndicator" aria-live="polite">
+				<div id="escapeHoldText">Hold Escape to exit</div>
+				<div id="escapeHoldTrack">
+					<div id="escapeHoldProgress"></div>
+				</div>
+			</div>
 			<div id="readerOverlayLeft"></div>
 			<div id="readerOverlayRight"></div>
 		`;

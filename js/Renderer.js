@@ -334,7 +334,7 @@ class Renderer {
 			return;
 		}
 
-		reader.interface.createLibrary();
+		reader.interface.closeReader();
 	}
 
 	async prevPage() {

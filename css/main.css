@@ -1166,3 +1166,72 @@ button:hover {
 	background: #298529;
 	left: calc(50% - 5px);
 }
+
+#container.is-transitioning {
+	pointer-events: none;
+	user-select: none;
+	overflow: hidden;
+}
+
+.mainHolder.view-transition,
+#reader.view-transition {
+	transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: opacity, transform;
+}
+
+#readerOverlay.view-transition {
+	transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: opacity;
+}
+
+.mainHolder.view-exit-to-reader {
+	opacity: 0;
+	transform: scale(1.02);
+	pointer-events: none;
+	transition: opacity 150ms cubic-bezier(0.4, 0, 1, 1), transform 150ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.mainHolder.view-enter-from-reader {
+	opacity: 0;
+	transform: scale(0.985);
+	pointer-events: none;
+}
+
+#reader.view-enter-from-library {
+	opacity: 0;
+	transform: scale(0.985);
+	pointer-events: none;
+}
+
+#readerOverlay.view-enter-from-library {
+	opacity: 0;
+	pointer-events: none;
+}
+
+#reader.view-exit-to-library {
+	opacity: 0;
+	transform: scale(0.985);
+	pointer-events: none;
+	transition: opacity 160ms cubic-bezier(0.4, 0, 1, 1), transform 160ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+#readerOverlay.view-exit-to-library {
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 160ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mainHolder.view-transition,
+	#reader.view-transition,
+	#readerOverlay.view-transition,
+	.mainHolder.view-exit-to-reader,
+	.mainHolder.view-enter-from-reader,
+	#reader.view-enter-from-library,
+	#readerOverlay.view-enter-from-library,
+	#reader.view-exit-to-library,
+	#readerOverlay.view-exit-to-library {
+		transition: none !important;
+		transform: none !important;
+	}
+}

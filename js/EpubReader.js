@@ -22,12 +22,12 @@ class EpubReader {
 	}
 
 	async bookLoaded(book) {
+		if (this.interface.isTransitioning) {
+			return;
+		}
 		const position = await this.store.loadPosition(book.title);
 		this.util.setTitle(book.title);
 		
-		const elements = this.interface.createReader();
-		this.renderer.container = elements.reader;
-		this.renderer.overlay = elements.overlay;
-		this.renderer.load(book, position);
+		await this.interface.openReaderTransition(book, position);
 	}
 }

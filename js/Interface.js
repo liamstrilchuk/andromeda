@@ -9,6 +9,7 @@ class Interface {
 		this.libraryDescending = true;
 
 		this.currentView = "library";
+		this.isTransitioning = false;
 		
 		inputManager.addListener("mousedown", this.onMouseDown.bind(this));
 	}
@@ -77,13 +78,17 @@ class Interface {
 		});
 	}
 
-	async createLibrary() {
+	async createLibrary(options = {}) {
 		this.currentView = "library";
 		reader.renderer.close();
 		reader.util.setTitle("Your Library – Andromeda");
 		reader.util.loadAllElems(".bookmarkTooltip").forEach(e => e.remove());
 
 		this.resetContainer();
+		const mainHolder = this.container.querySelector(".mainHolder");
+		if (options.animateEnter && mainHolder) {
+			mainHolder.classList.add("view-transition", "view-enter-from-reader");
+		}
 		this.libraryFormat = await reader.store.loadSetting("libraryFormat");
 
 		const container = reader.util.loadElem(".container");
@@ -130,6 +135,14 @@ class Interface {
 		addButton.addEventListener("click", () => fileInput.click());
 
 		await this.renderBooks();
+
+		if (options.animateEnter && mainHolder) {
+			await this.nextFrame();
+			await this.nextFrame();
+			mainHolder.classList.remove("view-enter-from-reader");
+			await this.waitForTransition(mainHolder, 280);
+			mainHolder.classList.remove("view-transition");
+		}
 	}
 
 	async createGoals() {
@@ -928,7 +941,7 @@ class Interface {
 
 		reader.util.loadElem("#overlayButtonBack").addEventListener(
 			"click",
-			() => this.createLibrary()
+			() => this.closeReader()
 		);
 		reader.util.loadElem("#overlayButtonInfo").addEventListener(
 			"click",
@@ -973,7 +986,119 @@ class Interface {
 		return `${kilobytes} KB`;
 	}
 
+	prefersReducedMotion() {
+		return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	}
+
+	nextFrame() {
+		return new Promise(resolve => requestAnimationFrame(() => resolve()));
+	}
+
+	waitForTransition(element, fallbackMs) {
+		if (!element || this.prefersReducedMotion()) {
+			return Promise.resolve();
+		}
+
+		return new Promise(resolve => {
+			let settled = false;
+			const finish = () => {
+				if (settled) {
+					return;
+				}
+				settled = true;
+				element.removeEventListener("transitionend", onEnd);
+				window.clearTimeout(timer);
+				resolve();
+			};
+			const onEnd = event => {
+				if (event.target === element && event.propertyName === "opacity") {
+					finish();
+				}
+			};
+			element.addEventListener("transitionend", onEnd);
+			const timer = window.setTimeout(finish, fallbackMs);
+		});
+	}
+
+	async openReaderTransition(book, position) {
+		if (this.isTransitioning) {
+			return;
+		}
+
+		this.isTransitioning = true;
+		this.container.classList.add("is-transitioning");
+		reader.util.loadAllElems(".contextMenu").forEach(elem => elem.remove());
+
+		try {
+			const reducedMotion = this.prefersReducedMotion();
+			const mainHolder = this.container.querySelector(".mainHolder");
+
+			if (!reducedMotion && mainHolder) {
+				mainHolder.classList.add("view-transition", "view-exit-to-reader");
+				await this.waitForTransition(mainHolder, 220);
+			}
+
+			const elements = this.createReader();
+			reader.renderer.container = elements.reader;
+			reader.renderer.overlay = elements.overlay;
+
+			if (!reducedMotion) {
+				elements.reader.classList.add("view-transition", "view-enter-from-library");
+				elements.overlay.classList.add("view-transition", "view-enter-from-library");
+			}
+
+			await reader.renderer.load(book, position);
+
+			if (!reducedMotion) {
+				await this.nextFrame();
+				await this.nextFrame();
+				elements.reader.classList.remove("view-enter-from-library");
+				elements.overlay.classList.remove("view-enter-from-library");
+				await this.waitForTransition(elements.reader, 280);
+				elements.reader.classList.remove("view-transition");
+				elements.overlay.classList.remove("view-transition");
+			}
+		} finally {
+			this.container.classList.remove("is-transitioning");
+			this.isTransitioning = false;
+		}
+	}
+
+	async closeReader() {
+		if (this.isTransitioning || this.currentView !== "reader") {
+			return;
+		}
+
+		this.isTransitioning = true;
+		this.container.classList.add("is-transitioning");
+		reader.renderer.close();
+		reader.util.loadAllElems(".bookmarkTooltip").forEach(e => e.remove());
+		reader.util.loadAllElems("#infoBoxContainer").forEach(e => e.remove());
+
+		try {
+			const reducedMotion = this.prefersReducedMotion();
+			const readerElem = this.container.querySelector("#reader");
+			const overlayElem = this.container.querySelector("#readerOverlay");
+
+			if (!reducedMotion && readerElem) {
+				readerElem.classList.add("view-transition", "view-exit-to-library");
+				if (overlayElem) {
+					overlayElem.classList.add("view-transition", "view-exit-to-library");
+				}
+				await this.waitForTransition(readerElem, 220);
+			}
+
+			await this.createLibrary({ animateEnter: !reducedMotion });
+		} finally {
+			this.container.classList.remove("is-transitioning");
+			this.isTransitioning = false;
+		}
+	}
+
 	async loadBook(title) {
+		if (this.isTransitioning) {
+			return;
+		}
 		reader.bookLoaded(await reader.store.loadBook(title));
 	}
 

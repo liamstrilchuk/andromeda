@@ -1,28 +1,28 @@
 :root {
-	--background1: rgb(234, 219, 203);
-	--background2: rgb(214, 199, 183);
-	--background3: rgb(204, 189, 173);
-	--background4: rgb(184, 169, 153);
-	--background5: rgb(164, 149, 123);
-	--background6: rgb(144, 129, 113);
+	--background1: rgb(244, 236, 222);
+	--background2: rgb(235, 224, 206);
+	--background3: rgb(225, 212, 191);
+	--background4: rgb(214, 199, 176);
+	--background5: rgb(200, 183, 158);
+	--background6: rgb(178, 160, 134);
 
-	--text1: rgb(107, 50, 30);
-	--text2: rgb(87, 40, 20);
-	--text3: rgb(57, 0, 0);
+	--text1: rgb(62, 42, 28);
+	--text2: rgb(92, 66, 46);
+	--text3: rgb(134, 106, 82);
 
-	--border1: rgb(55, 55, 55);
+	--border1: rgb(172, 153, 128);
 
-	--highlight1: rgb(219, 187, 79);
-	--highlight2: rgba(219, 187, 79, 0.5);
+	--highlight1: rgb(235, 198, 92);
+	--highlight2: rgba(235, 198, 92, 0.45);
 
-	--red-bg: rgb(211, 78, 78);
+	--red-bg: rgb(198, 76, 68);
 }
 
 #loadingAnimation:after {
-	border: 6px solid black;
-	border-color: black transparent black transparent;
+	border: 6px solid rgb(62, 42, 28);
+	border-color: rgb(62, 42, 28) transparent rgb(62, 42, 28) transparent;
 }
 
-.navigationBarTitle span {
-	color: #83a;
+.navigationBarTitle span, .aboutTitle {
+	color: #7c3880;
 }

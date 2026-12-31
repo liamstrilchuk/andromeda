@@ -1,21 +1,21 @@
 :root {
-	--background1: rgb(30, 30, 40);
-	--background2: rgb(40, 40, 50);
-	--background3: rgb(50, 50, 60);
-	--background4: rgb(60, 60, 70);
-	--background5: rgb(70, 70, 80);
-	--background6: rgb(80, 80, 90);
+	--background1: rgb(18, 23, 34);
+	--background2: rgb(25, 32, 46);
+	--background3: rgb(33, 42, 60);
+	--background4: rgb(42, 53, 75);
+	--background5: rgb(53, 66, 92);
+	--background6: rgb(68, 84, 114);
 
-	--text1: rgb(220, 220, 235);
-	--text2: rgb(210, 210, 220);
-	--text3: rgb(190, 190, 200);
+	--text1: rgb(222, 229, 242);
+	--text2: rgb(186, 197, 218);
+	--text3: rgb(132, 147, 174);
 
-	--border1: rgb(200, 200, 215);
+	--border1: rgb(62, 76, 104);
 
-	--highlight1: rgb(77, 77, 36);
-	--highlight2: rgba(77, 77, 36, 0.5);
+	--highlight1: rgb(108, 92, 42);
+	--highlight2: rgba(108, 92, 42, 0.48);
 
-	--red-bg: rgb(100, 50, 50);
+	--red-bg: rgb(148, 56, 64);
 }
 
 .libraryElemInfo, .libraryElemDelete, .librarySearchInputIcon, .librarySortIcon, .buttonIconImage, #infoBox img, .overlayButton img {

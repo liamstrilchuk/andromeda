@@ -1,21 +1,21 @@
 :root {
-	--background1: linear-gradient(45deg, rgb(17, 0, 34), rgb(25, 0, 25));
-	--background2: linear-gradient(45deg, rgb(34, 0, 51), rgb(42, 0, 42));
-	--background3: linear-gradient(45deg, rgb(51, 17, 68), rgb(60, 17, 60));
-	--background4: linear-gradient(45deg, rgb(68, 34, 85), rgb(77, 34, 77));
-	--background5: linear-gradient(45deg, rgb(85, 51, 102), rgb(93, 0, 93));
-	--background6: linear-gradient(45deg, rgb(102, 68, 119), rgb(110, 68, 110));
+	--background1: linear-gradient(135deg, rgb(18, 11, 32), rgb(28, 14, 42), rgb(16, 22, 40));
+	--background2: rgb(28, 19, 46);
+	--background3: rgb(39, 27, 62);
+	--background4: rgb(51, 36, 80);
+	--background5: rgb(65, 47, 99);
+	--background6: rgb(86, 65, 126);
 
-	--text1: rgb(240, 240, 240);
-	--text2: rgb(230, 230, 230);
-	--text3: rgb(200, 200, 200);
+	--text1: rgb(240, 236, 248);
+	--text2: rgb(206, 198, 226);
+	--text3: rgb(152, 140, 180);
 
-	--border1: rgb(200, 200, 200);
+	--border1: rgb(86, 65, 126);
 
-	--highlight1: rgb(77, 77, 36);
-	--highlight2: rgba(77, 77, 36, 0.5);
+	--highlight1: rgb(38, 114, 112);
+	--highlight2: rgba(38, 114, 112, 0.5);
 
-	--red-bg: rgb(100, 50, 50);
+	--red-bg: rgb(162, 56, 78);
 }
 
 .libraryElemInfo, .libraryElemDelete, .librarySearchInputIcon, .librarySortIcon, .buttonIconImage, #infoBox img, .overlayButton img {
